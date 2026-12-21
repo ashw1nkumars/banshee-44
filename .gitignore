@@ -5,7 +5,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
-data/
-runs/
+/data/
+/runs/
 *.pt
 *.wav
