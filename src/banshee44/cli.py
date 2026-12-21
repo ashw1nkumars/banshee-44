@@ -1,8 +1,12 @@
 import argparse
+import os
 from collections.abc import Sequence
 from pathlib import Path
 
 from banshee44 import __version__
+
+# Let PyTorch run operators MPS lacks on the CPU instead of failing.
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
 
 def _prep(args: argparse.Namespace) -> None:
@@ -12,6 +16,40 @@ def _prep(args: argparse.Namespace) -> None:
     out_dir = args.data_dir / "features" / args.name
     manifest = build_features(corpus, cmudict, out_dir, args.limit, args.val_count)
     print(f"wrote {manifest}")
+
+
+def _train_config(args: argparse.Namespace):
+    from banshee44.train.trainer import TrainConfig
+
+    return TrainConfig(
+        out_dir=args.out,
+        budget_seconds=args.hours * 3600,
+        max_steps=args.max_steps,
+        device=args.device,
+        lr=args.lr,
+    )
+
+
+def _train_acoustic(args: argparse.Namespace) -> None:
+    from banshee44.train.acoustic import train_acoustic
+
+    train_acoustic(args.features, _train_config(args), batch_size=args.batch_size)
+
+
+def _train_vocoder(args: argparse.Namespace) -> None:
+    from banshee44.train.vocoder import train_vocoder
+
+    train_vocoder(args.features, _train_config(args), batch_size=args.batch_size)
+
+
+def _add_training_args(parser: argparse.ArgumentParser, batch_size: int, lr: float) -> None:
+    parser.add_argument("--features", type=Path, required=True, help="directory made by prep")
+    parser.add_argument("--out", type=Path, required=True, help="run directory for checkpoints")
+    parser.add_argument("--hours", type=float, default=1.0, help="wall-clock budget")
+    parser.add_argument("--max-steps", type=int, help="stop after this many steps")
+    parser.add_argument("--batch-size", type=int, default=batch_size)
+    parser.add_argument("--lr", type=float, default=lr)
+    parser.add_argument("--device", help="cpu or mps (default: mps when available)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,6 +65,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--val-count", type=int, help="validation utterances (default 5 percent, max 100)"
     )
     prep.set_defaults(func=_prep)
+
+    acoustic = sub.add_parser("train-acoustic", help="train the acoustic model")
+    _add_training_args(acoustic, batch_size=32, lr=7e-4)
+    acoustic.set_defaults(func=_train_acoustic)
+
+    vocoder = sub.add_parser("train-vocoder", help="train the vocoder on ground-truth mels")
+    _add_training_args(vocoder, batch_size=16, lr=5e-4)
+    vocoder.set_defaults(func=_train_vocoder)
     return parser
 
 
