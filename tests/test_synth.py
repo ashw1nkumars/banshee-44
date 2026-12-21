@@ -46,7 +46,7 @@ def normalize_for_compare(text):
 
 def test_nothing_speakable_is_rejected(synth):
     with pytest.raises(ValueError):
-        synth.synthesize("... 123".replace("123", "###"))
+        synth.synthesize("### ...")
 
 
 def test_synthesis_length_is_the_sum_of_chunks_and_never_clips(synth):
