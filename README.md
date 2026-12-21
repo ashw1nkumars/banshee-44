@@ -45,7 +45,7 @@ the CPU. Peak memory stays well under 10 GB. On Linux, torch resolves to the CPU
 
 ## Reproduce
 
-One command runs everything (about 10 hours at the default budgets, mostly training):
+One command runs everything. The default budgets add up to 10 hours of training, plus prep and evaluation:
 
 ```
 scripts/run_full.sh
