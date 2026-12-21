@@ -33,9 +33,8 @@ def download(url: str, dest: Path) -> Path:
         while chunk := response.read(1 << 20):
             out.write(chunk)
             done += len(chunk)
-            if total:
-                print(f"\r{dest.name}: {done >> 20} / {total >> 20} MiB", end="", file=sys.stderr)
-    print(file=sys.stderr)
+            if total and done // (1 << 20) % 100 == 0:
+                print(f"{dest.name}: {done >> 20} / {total >> 20} MiB", file=sys.stderr)
     part.rename(dest)
     return dest
 
@@ -130,4 +129,3 @@ def build_features(
 def read_manifest(path: Path) -> list[dict]:
     with open(path, encoding="utf-8") as handle:
         return [json.loads(line) for line in handle if line.strip()]
-
