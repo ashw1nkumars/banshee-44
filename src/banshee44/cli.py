@@ -99,6 +99,30 @@ def _bench(args: argparse.Namespace) -> None:
         args.json.write_text(json.dumps(result, indent=2))
 
 
+def _eval(args: argparse.Namespace) -> None:
+    import json
+
+    from banshee44.data.dataset import Features
+    from banshee44.evaluate import evaluate, whisper_transcriber
+
+    result = evaluate(
+        _synthesizer(args),
+        Features(args.features),
+        whisper_transcriber(args.asr_model),
+        args.count,
+        args.run / "eval_samples",
+    )
+    result["asr_model"] = args.asr_model
+    print(json.dumps(result, indent=2))
+    (args.run / "eval.json").write_text(json.dumps(result, indent=2))
+
+
+def _results(args: argparse.Namespace) -> None:
+    from banshee44.results import write
+
+    print(f"wrote {write(args.run)}")
+
+
 def _add_model_args(parser: argparse.ArgumentParser, device: str) -> None:
     parser.add_argument("--run", type=Path, default=Path("runs/default"), help="run directory")
     parser.add_argument("--acoustic", type=Path, help="acoustic checkpoint (default: RUN/acoustic)")
@@ -142,6 +166,17 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--repeats", type=int, default=3)
     bench.add_argument("--json", type=Path, help="also write the result here")
     bench.set_defaults(func=_bench)
+
+    evaluation = sub.add_parser("eval", help="word error rate on held-out sentences")
+    _add_model_args(evaluation, "cpu")
+    evaluation.add_argument("--features", type=Path, required=True)
+    evaluation.add_argument("--count", type=int, default=20)
+    evaluation.add_argument("--asr-model", default="base.en", help="faster-whisper model name")
+    evaluation.set_defaults(func=_eval)
+
+    results = sub.add_parser("results", help="write RUN/results.json from a run's outputs")
+    results.add_argument("--run", type=Path, required=True)
+    results.set_defaults(func=_results)
     return parser
 
 
