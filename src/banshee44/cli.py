@@ -52,6 +52,61 @@ def _add_training_args(parser: argparse.ArgumentParser, batch_size: int, lr: flo
     parser.add_argument("--device", help="cpu or mps (default: mps when available)")
 
 
+def _synthesizer(args: argparse.Namespace):
+    from banshee44.synth import Synthesizer
+
+    acoustic = args.acoustic or args.run / "acoustic" / "last.pt"
+    vocoder = args.vocoder or args.run / "vocoder" / "last.pt"
+    return Synthesizer.from_checkpoints(acoustic, vocoder, args.cmudict, args.device)
+
+
+def _synth(args: argparse.Namespace) -> None:
+    import time
+
+    import numpy as np
+    import soundfile as sf
+
+    from banshee44.config import AUDIO
+    from banshee44.synth import write_wav
+
+    synth = _synthesizer(args)
+    start = time.perf_counter()
+    if not args.stream:
+        audio = synth.synthesize(args.text, args.speed)
+        write_wav(args.out, audio)
+        print(f"wrote {args.out} ({len(audio) / AUDIO.sample_rate:.2f} s of audio)")
+        return
+    total = 0
+    with sf.SoundFile(
+        str(args.out), "w", samplerate=AUDIO.sample_rate, channels=1, subtype="PCM_16"
+    ) as out:
+        for index, chunk in enumerate(synth.stream(args.text, args.speed)):
+            if index == 0:
+                print(f"time to first audio: {time.perf_counter() - start:.3f} s")
+            out.write(np.asarray(chunk))
+            total += len(chunk)
+    print(f"wrote {args.out} ({total / AUDIO.sample_rate:.2f} s of audio)")
+
+
+def _bench(args: argparse.Namespace) -> None:
+    import json
+
+    from banshee44.bench import run_bench
+
+    result = run_bench(_synthesizer(args), args.repeats)
+    print(json.dumps(result, indent=2))
+    if args.json:
+        args.json.write_text(json.dumps(result, indent=2))
+
+
+def _add_model_args(parser: argparse.ArgumentParser, device: str) -> None:
+    parser.add_argument("--run", type=Path, default=Path("runs/default"), help="run directory")
+    parser.add_argument("--acoustic", type=Path, help="acoustic checkpoint (default: RUN/acoustic)")
+    parser.add_argument("--vocoder", type=Path, help="vocoder checkpoint (default: RUN/vocoder)")
+    parser.add_argument("--cmudict", type=Path, default=Path("data/cmudict.dict"))
+    parser.add_argument("--device", default=device)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="banshee", description="Small text-to-speech pipeline.")
     parser.add_argument("--version", action="version", version=f"banshee-44 {__version__}")
@@ -73,6 +128,20 @@ def build_parser() -> argparse.ArgumentParser:
     vocoder = sub.add_parser("train-vocoder", help="train the vocoder on ground-truth mels")
     _add_training_args(vocoder, batch_size=16, lr=5e-4)
     vocoder.set_defaults(func=_train_vocoder)
+
+    synth = sub.add_parser("synth", help="turn text into a wav file")
+    _add_model_args(synth, "cpu")
+    synth.add_argument("--text", required=True)
+    synth.add_argument("--out", type=Path, required=True)
+    synth.add_argument("--stream", action="store_true", help="write sentence by sentence")
+    synth.add_argument("--speed", type=float, default=1.0)
+    synth.set_defaults(func=_synth)
+
+    bench = sub.add_parser("bench", help="measure real-time factor and time to first audio")
+    _add_model_args(bench, "cpu")
+    bench.add_argument("--repeats", type=int, default=3)
+    bench.add_argument("--json", type=Path, help="also write the result here")
+    bench.set_defaults(func=_bench)
     return parser
 
 
