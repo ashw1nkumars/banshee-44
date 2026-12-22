@@ -1,0 +1,24 @@
+{
+  "run": "full",
+  "acoustic": {
+    "steps": 127921,
+    "train_seconds": 21600
+  },
+  "vocoder": {
+    "steps": 428584,
+    "train_seconds": 14400
+  },
+  "bench": {
+    "device": "cpu",
+    "audio_seconds": 15.116371882086169,
+    "real_time_factor": 0.0030521800471763534,
+    "time_to_first_audio_seconds": 0.011799583327956498
+  },
+  "eval": {
+    "utterances": 20,
+    "synthesized_audio_seconds": 111.67179138321995,
+    "wer_synthesized": 0.06845238095238096,
+    "wer_ground_truth": 0.047619047619047616,
+    "asr_model": "base.en"
+  }
+}

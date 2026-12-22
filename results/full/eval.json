@@ -1,0 +1,7 @@
+{
+  "utterances": 20,
+  "synthesized_audio_seconds": 111.67179138321995,
+  "wer_synthesized": 0.06845238095238096,
+  "wer_ground_truth": 0.047619047619047616,
+  "asr_model": "base.en"
+}
