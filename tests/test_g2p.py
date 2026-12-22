@@ -20,6 +20,10 @@ def test_load_skips_comments_and_keeps_first_variant():
     assert "hello(2)" not in entries
 
 
+def test_trailing_comments_are_not_phonemes():
+    assert load_cmudict(FIXTURE)["aalborg"] == ["AO1", "L", "B", "AO0", "R", "G"]
+
+
 def test_known_word(g2p):
     assert g2p.word("World") == ["W", "ER1", "L", "D"]
 
