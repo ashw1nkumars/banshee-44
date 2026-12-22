@@ -123,6 +123,18 @@ def _results(args: argparse.Namespace) -> None:
     print(f"wrote {write(args.run)}")
 
 
+def _export(args: argparse.Namespace) -> None:
+    from banshee44.export import export_onnx
+    from banshee44.synth import load_models
+
+    acoustic, vocoder = load_models(
+        args.acoustic or args.run / "acoustic" / "last.pt",
+        args.vocoder or args.run / "vocoder" / "last.pt",
+    )
+    export_onnx(acoustic, vocoder, args.out)
+    print(f"wrote ONNX models to {args.out}")
+
+
 def _add_model_args(parser: argparse.ArgumentParser, device: str) -> None:
     parser.add_argument("--run", type=Path, default=Path("runs/default"), help="run directory")
     parser.add_argument("--acoustic", type=Path, help="acoustic checkpoint (default: RUN/acoustic)")
@@ -173,6 +185,13 @@ def build_parser() -> argparse.ArgumentParser:
     evaluation.add_argument("--count", type=int, default=20)
     evaluation.add_argument("--asr-model", default="base.en", help="faster-whisper model name")
     evaluation.set_defaults(func=_eval)
+
+    export = sub.add_parser("export", help="export the models to ONNX for the browser demo")
+    export.add_argument("--run", type=Path, default=Path("runs/default"))
+    export.add_argument("--acoustic", type=Path)
+    export.add_argument("--vocoder", type=Path)
+    export.add_argument("--out", type=Path, default=Path("web/public/model"))
+    export.set_defaults(func=_export)
 
     results = sub.add_parser("results", help="write RUN/results.json from a run's outputs")
     results.add_argument("--run", type=Path, required=True)
