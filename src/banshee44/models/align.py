@@ -13,7 +13,8 @@ def maximum_path(logp: np.ndarray, token_lens: np.ndarray, frame_lens: np.ndarra
     frame and the path steps from token i to i or i + 1 at each frame. Returns a 0/1 array
     of the same shape with exactly one token per valid frame.
     """
-    batch, n_tokens, n_frames = logp.shape
+    batch, n_tokens, padded_frames = logp.shape
+    n_frames = int(frame_lens.max())  # padding beyond the longest utterance is never visited
     if (token_lens > frame_lens).any():
         raise ValueError("every utterance needs at least as many frames as tokens")
     score = np.full((batch, n_tokens, n_frames), _NEG, dtype=np.float64)
@@ -24,7 +25,7 @@ def maximum_path(logp: np.ndarray, token_lens: np.ndarray, frame_lens: np.ndarra
         move[:, 1:] = stay[:, :-1]
         score[:, :, t] = np.maximum(stay, move) + logp[:, :, t]
 
-    path = np.zeros((batch, n_tokens, n_frames), dtype=np.float32)
+    path = np.zeros((batch, n_tokens, padded_frames), dtype=np.float32)
     rows = np.arange(batch)
     index = token_lens - 1
     for t in range(n_frames - 1, -1, -1):
