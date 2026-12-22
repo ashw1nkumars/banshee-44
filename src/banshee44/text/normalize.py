@@ -29,13 +29,14 @@ _ABBREVIATIONS = {
 _CURRENCY = {"$": ("dollar", "cent"), "\u00a3": ("pound", "penny"), "\u20ac": ("euro", "cent")}
 _CURRENCY_PLURAL = {"penny": "pence"}
 
+_NUM = r"(?:\d{1,3}(?:,\d{3})+|\d+)"  # digits with proper thousands separators
 _RE_CURRENCY = re.compile(
-    r"([$\u00a3\u20ac])(\d[\d,]*)(?:\.(\d{1,2}))?(?:\s?(million|billion|thousand))?"
+    rf"([$\u00a3\u20ac])({_NUM})(?:\.(\d{{1,2}}))?(?:\s?(million|billion|thousand))?"
 )
-_RE_PERCENT = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s?%")
+_RE_PERCENT = re.compile(rf"({_NUM}(?:\.\d+)?)\s?%")
 _RE_ORDINAL = re.compile(r"\b(\d+)(?:st|nd|rd|th)\b", re.IGNORECASE)
-_RE_DECIMAL = re.compile(r"\b(\d[\d,]*)\.(\d+)\b")
-_RE_NUMBER = re.compile(r"\b\d[\d,]*\b")
+_RE_DECIMAL = re.compile(rf"\b({_NUM})\.(\d+)\b")
+_RE_NUMBER = re.compile(rf"\b{_NUM}\b")
 _RE_ABBREV = re.compile(r"\b([A-Za-z]+)\.(?=\s|$)")
 _RE_NEGATIVE = re.compile(r"(?<![\w.])-(?=\d)")
 
@@ -59,8 +60,24 @@ _PUNCT_MAP = str.maketrans(
 )
 
 
-def _to_int(text: str) -> int:
-    return int(text.replace(",", ""))
+_MAX_DIGITS = 15  # numbers.cardinal stops below 10**15; longer ones are read digit by digit
+
+
+def _digits(text: str) -> str:
+    return text.replace(",", "")
+
+
+def _spell(text: str) -> str:
+    digits = _digits(text)
+    if len(digits) > _MAX_DIGITS:
+        return numbers.digits(digits)
+    return numbers.cardinal(int(digits))
+
+
+def _count(text: str) -> int:
+    """The value for singular or plural decisions; huge numbers count as plural."""
+    digits = _digits(text)
+    return int(digits) if len(digits) <= _MAX_DIGITS else 10**_MAX_DIGITS
 
 
 def _plural(unit: str, count: int) -> str:
@@ -71,38 +88,41 @@ def _plural(unit: str, count: int) -> str:
 
 def _currency(match: re.Match[str]) -> str:
     major, minor = _CURRENCY[match.group(1)]
-    amount = _to_int(match.group(2))
-    cents = match.group(3)
-    scale = match.group(4)
+    amount, cents, scale = match.group(2), match.group(3), match.group(4)
     if scale:
-        return f"{numbers.cardinal(amount)} {scale} {_plural(major, 2)}"
+        return f"{_spell(amount)} {scale} {_plural(major, 2)}"
     parts = []
-    if amount or not cents:
-        parts.append(f"{numbers.cardinal(amount)} {_plural(major, amount)}")
+    if _count(amount) or not cents:
+        parts.append(f"{_spell(amount)} {_plural(major, _count(amount))}")
     if cents:
         value = int(cents.ljust(2, "0"))
         if value:
             parts.append(f"{numbers.cardinal(value)} {_plural(minor, value)}")
-    return " and ".join(parts) if len(parts) == 2 else parts[0]
+    if not parts:
+        return f"zero {_plural(major, 0)}"
+    return " and ".join(parts)
 
 
 def _decimal(match: re.Match[str]) -> str:
-    whole = numbers.cardinal(_to_int(match.group(1)))
-    return f"{whole} point {numbers.digits(match.group(2))}"
+    return f"{_spell(match.group(1))} point {numbers.digits(match.group(2))}"
 
 
 def _percent(match: re.Match[str]) -> str:
-    value = match.group(1)
-    spoken = _decimal(re.match(r"(.*)\.(\d+)", value)) if "." in value else None
-    return f"{spoken or numbers.cardinal(_to_int(value))} percent"
+    whole, _, fraction = match.group(1).partition(".")
+    spoken = f"{_spell(whole)} point {numbers.digits(fraction)}" if fraction else _spell(whole)
+    return f"{spoken} percent"
+
+
+def _ordinal(match: re.Match[str]) -> str:
+    digits = match.group(1)
+    return _spell(digits) if len(digits) > _MAX_DIGITS else numbers.ordinal(int(digits))
 
 
 def _plain_number(match: re.Match[str]) -> str:
     text = match.group(0)
-    value = _to_int(text)
-    if "," not in text and len(text) == 4 and 1100 <= value <= 2099:
-        return numbers.year(value)
-    return numbers.cardinal(value)
+    if len(text) == 4 and 1100 <= int(text) <= 2099:
+        return numbers.year(int(text))
+    return _spell(text)
 
 
 def _abbreviation(match: re.Match[str]) -> str:
@@ -121,7 +141,7 @@ def normalize(text: str) -> str:
     text = text.translate(_PUNCT_MAP)
     text = _RE_CURRENCY.sub(_currency, text)
     text = _RE_PERCENT.sub(_percent, text)
-    text = _RE_ORDINAL.sub(lambda m: numbers.ordinal(int(m.group(1))), text)
+    text = _RE_ORDINAL.sub(_ordinal, text)
     text = _RE_NEGATIVE.sub("minus ", text)
     text = _RE_DECIMAL.sub(_decimal, text)
     text = _RE_NUMBER.sub(_plain_number, text)

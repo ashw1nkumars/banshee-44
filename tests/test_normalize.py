@@ -59,3 +59,16 @@ def test_unsupported_characters_become_spaces():
 def test_empty_and_symbol_only_input():
     assert normalize("") == ""
     assert normalize("  ### ") == ""
+
+
+def test_zero_currency_and_huge_numbers_do_not_crash():
+    assert normalize("$0.00") == "zero dollars"
+    assert normalize("$0") == "zero dollars"
+    assert normalize("1000000000000000") == "one " + " ".join(["zero"] * 15)
+    assert normalize("1000000000000000th").startswith("one zero")
+
+
+def test_commas_after_numbers_stay_punctuation():
+    assert normalize("I have 5, you have 6.") == "i have five, you have six."
+    assert normalize("1,2,3") == "one, two, three"
+    assert normalize("1,250") == "one thousand two hundred fifty"
