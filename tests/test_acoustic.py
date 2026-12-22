@@ -71,6 +71,8 @@ def test_infer_produces_frames_from_predicted_durations():
 
 def test_speed_scales_the_length():
     model = AcousticModel().eval()
+    # A random duration head can predict under one frame everywhere, which clamps to 1.
+    model.duration.proj.bias.data.fill_(2.0)
     tokens, token_lens, _, _ = make_batch(batch=1, n=12)
     slow = model.infer(tokens, token_lens, speed=0.5).mel.shape[1]
     fast = model.infer(tokens, token_lens, speed=2.0).mel.shape[1]
