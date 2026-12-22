@@ -57,6 +57,37 @@ class ConvBlock(nn.Module):
         return (x + self.drop(self.norm(F.gelu(y)))) * keep
 
 
+class AttentionBlock(nn.Module):
+    """Pre-norm self-attention and feed-forward block.
+
+    Written with plain matmuls instead of nn.TransformerEncoder so the ONNX export keeps the
+    sequence length dynamic.
+    """
+
+    def __init__(self, dim: int, heads: int, ff_dim: int, dropout: float):
+        super().__init__()
+        self.heads = heads
+        self.qkv = nn.Linear(dim, 3 * dim)
+        self.proj = nn.Linear(dim, dim)
+        self.ff = nn.Sequential(nn.Linear(dim, ff_dim), nn.GELU(), nn.Linear(ff_dim, dim))
+        self.norm1 = nn.LayerNorm(dim)
+        self.norm2 = nn.LayerNorm(dim)
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        batch, length, dim = x.shape
+        q, k, v = self.qkv(self.norm1(x)).chunk(3, dim=-1)
+        q, k, v = (
+            t.reshape(batch, length, self.heads, dim // self.heads).transpose(1, 2)
+            for t in (q, k, v)
+        )
+        scores = q @ k.transpose(-1, -2) * (dim // self.heads) ** -0.5
+        scores = scores + (~mask)[:, None, None, :].to(x.dtype) * -1e9
+        attended = (scores.softmax(dim=-1) @ v).transpose(1, 2).reshape(batch, length, dim)
+        x = x + self.drop(self.proj(attended))
+        return x + self.drop(self.ff(self.norm2(x)))
+
+
 class TextEncoder(nn.Module):
     def __init__(self, cfg: AcousticConfig):
         super().__init__()
@@ -65,16 +96,10 @@ class TextEncoder(nn.Module):
         self.convs = nn.ModuleList(
             ConvBlock(cfg.d_model, 5, 1, cfg.dropout) for _ in range(cfg.n_conv)
         )
-        layer = nn.TransformerEncoderLayer(
-            cfg.d_model,
-            cfg.n_heads,
-            cfg.d_ff,
-            cfg.dropout,
-            activation="gelu",
-            batch_first=True,
-            norm_first=True,
+        self.attn = nn.ModuleList(
+            AttentionBlock(cfg.d_model, cfg.n_heads, cfg.d_ff, cfg.dropout)
+            for _ in range(cfg.n_attn)
         )
-        self.attn = nn.TransformerEncoder(layer, cfg.n_attn, enable_nested_tensor=False)
         self.out_norm = nn.LayerNorm(cfg.d_model)
 
     def forward(self, tokens: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
@@ -82,7 +107,8 @@ class TextEncoder(nn.Module):
         x = x + sinusoidal(tokens.shape[1], self.cfg.d_model, tokens.device)
         for conv in self.convs:
             x = conv(x, mask)
-        x = self.attn(x, src_key_padding_mask=~mask)
+        for block in self.attn:
+            x = block(x, mask)
         return self.out_norm(x) * mask[:, :, None]
 
 
@@ -187,16 +213,22 @@ class AcousticModel(nn.Module):
         }
         return AcousticOutput(pred, durations, losses)
 
+    def plan(
+        self, tokens: torch.Tensor, token_mask: torch.Tensor, speed: float | torch.Tensor = 1.0
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Per-token mean mels and whole-frame durations: synthesis before upsampling."""
+        h = self.encoder(tokens, token_mask)
+        log_dur = self.duration(h, token_mask)
+        durations = ((log_dur.exp() - 1) / speed).round().clamp_min(1) * token_mask
+        return self.mean_proj(h), durations
+
     @torch.no_grad()
     def infer(
         self, tokens: torch.Tensor, token_lens: torch.Tensor, speed: float = 1.0
     ) -> AcousticOutput:
         """Synthesis pass: durations come from the predictor. Returns (B, T, n_mels)."""
         token_mask = length_mask(token_lens, tokens.shape[1])
-        h = self.encoder(tokens, token_mask)
-        means = self.mean_proj(h)
-        log_dur = self.duration(h, token_mask)
-        durations = (torch.expm1(log_dur) / speed).round().clamp_min(1) * token_mask
+        means, durations = self.plan(tokens, token_mask, speed)
         mel_lens = durations.sum(dim=1).long()
         n_frames = int(mel_lens.max())
         mel_mask = length_mask(mel_lens, n_frames)
