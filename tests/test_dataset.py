@@ -15,8 +15,9 @@ def test_acoustic_batches_are_padded_and_normalised(features):
     data = AcousticData(Features(features), "train")
     assert len(data) == 10
     tokens, token_lens, mel, mel_lens = acoustic_collate([data[0], data[5]])
-    assert tokens.shape == (2, int(token_lens.max()))
-    assert mel.shape == (2, int(mel_lens.max()), AUDIO.n_mels)
+    assert tokens.shape[1] % 16 == 0 and tokens.shape[1] >= int(token_lens.max())
+    assert mel.shape[1] % 64 == 0 and mel.shape[1] >= int(mel_lens.max())
+    assert mel.shape[2] == AUDIO.n_mels
     assert (tokens[0, token_lens[0] :] == 0).all()
     assert (mel[0, mel_lens[0] :] == 0).all()
     pooled = torch.cat([m for _, m in data.items]).numpy()

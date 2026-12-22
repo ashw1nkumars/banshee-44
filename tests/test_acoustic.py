@@ -93,3 +93,22 @@ def test_small_config_trains_down_on_a_fixed_batch():
         total.backward()
         opt.step()
     assert total.item() < 0.8 * first
+
+
+def test_extra_padding_leaves_losses_unchanged():
+    model = AcousticModel().eval()
+    tokens, token_lens, mel, mel_lens = make_batch()
+    base = model(tokens, token_lens, mel, mel_lens)
+    padded = model(
+        torch.nn.functional.pad(tokens, (0, 9)),
+        token_lens,
+        torch.nn.functional.pad(mel, (0, 0, 0, 34)),
+        mel_lens,
+    )
+    for key, value in base.losses.items():
+        assert torch.allclose(value, padded.losses[key], atol=1e-5), key
+    n, t = tokens.shape[1], mel.shape[1]
+    assert torch.equal(padded.durations[:, :n], base.durations)
+    assert padded.durations[:, n:].sum() == 0
+    assert torch.allclose(padded.mel[:, :t], base.mel, atol=1e-5)
+    assert padded.mel[:, t:].abs().sum() == 0

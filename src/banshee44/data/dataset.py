@@ -48,15 +48,35 @@ class AcousticData(Dataset):
         return [mel.shape[0] for _, mel in self.items]
 
 
-def acoustic_collate(items):
-    """Pad to (tokens, token_lens, mel, mel_lens) with mel as (B, T, n_mels)."""
+TOKEN_MULTIPLE = 16
+MEL_MULTIPLE = 64
+
+
+def _round_up(n: int, multiple: int) -> int:
+    return -(-n // multiple) * multiple
+
+
+def _pad_to(seqs, length: int) -> torch.Tensor:
+    out = torch.nn.utils.rnn.pad_sequence(seqs, batch_first=True)
+    if out.shape[1] < length:
+        out = torch.nn.functional.pad(out, (0, 0) * (out.dim() - 2) + (0, length - out.shape[1]))
+    return out
+
+
+def acoustic_collate(items, token_multiple: int = TOKEN_MULTIPLE, mel_multiple: int = MEL_MULTIPLE):
+    """Pad to (tokens, token_lens, mel, mel_lens) with mel as (B, T, n_mels).
+
+    Lengths are rounded up to a multiple so batches share a few padded shapes: the MPS
+    backend builds a new graph for every new shape, which dominates step time otherwise.
+    The model masks padded positions, so the extra padding does not change any loss.
+    """
     tokens, mels = zip(*items, strict=True)
     token_lens = torch.tensor([len(t) for t in tokens])
     mel_lens = torch.tensor([m.shape[0] for m in mels])
     return (
-        torch.nn.utils.rnn.pad_sequence(tokens, batch_first=True),
+        _pad_to(tokens, _round_up(int(token_lens.max()), token_multiple)),
         token_lens,
-        torch.nn.utils.rnn.pad_sequence(mels, batch_first=True),
+        _pad_to(mels, _round_up(int(mel_lens.max()), mel_multiple)),
         mel_lens,
     )
 
