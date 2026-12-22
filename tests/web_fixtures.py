@@ -31,7 +31,7 @@ SENTENCES = [
     "The 1st, 2nd, 3rd, 4th, 12th, 20th and 103rd.",
     "1000000000000000 and 123456789012345678 are huge.",
     "Rock & roll, and etc. and vs. approx. things.",
-    "He said: \"wait; (really)\" -- ok... fine?!",
+    'He said: "wait; (really)" -- ok... fine?!',
     "Don't 'quote' it's what's the dogs' cats'.",
     "Caf\u00e9 na\u00efve \u00fcber \u2014 weird \u201csmart quotes\u201d \u2018here\u2019.",
     "Tabs\tand   lots   of   space\n\nand newlines.",
