@@ -45,6 +45,22 @@ def _load_state(path: Path, kind: str) -> dict:
     return state
 
 
+def load_models(acoustic: Path, vocoder: Path) -> tuple[AcousticModel, Vocoder]:
+    """Load a trained acoustic model and vocoder, checking they share mel statistics."""
+    a_state = _load_state(acoustic, "acoustic")
+    v_state = _load_state(vocoder, "vocoder")
+    a_stats, v_stats = a_state["extra"]["mel_stats"], v_state["extra"]["mel_stats"]
+    # Both models work on normalised mels, so they must share the same statistics.
+    for key in ("mel_mean", "mel_std"):
+        if abs(a_stats[key] - v_stats[key]) > 1e-6:
+            raise ValueError("acoustic and vocoder were trained with different mel statistics")
+    a_model = AcousticModel(AcousticConfig(**a_state["extra"]["config"]))
+    a_model.load_state_dict(a_state["model"])
+    v_model = Vocoder(VocoderConfig(**v_state["extra"]["config"]))
+    v_model.load_state_dict(v_state["model"])
+    return a_model, v_model
+
+
 class Synthesizer:
     def __init__(
         self,
@@ -62,17 +78,7 @@ class Synthesizer:
     def from_checkpoints(
         cls, acoustic: Path, vocoder: Path, cmudict: Path, device: str = "cpu"
     ) -> "Synthesizer":
-        a_state = _load_state(acoustic, "acoustic")
-        v_state = _load_state(vocoder, "vocoder")
-        a_stats, v_stats = a_state["extra"]["mel_stats"], v_state["extra"]["mel_stats"]
-        # Both models work on normalised mels, so they must share the same statistics.
-        for key in ("mel_mean", "mel_std"):
-            if abs(a_stats[key] - v_stats[key]) > 1e-6:
-                raise ValueError("acoustic and vocoder were trained with different mel statistics")
-        a_model = AcousticModel(AcousticConfig(**a_state["extra"]["config"]))
-        a_model.load_state_dict(a_state["model"])
-        v_model = Vocoder(VocoderConfig(**v_state["extra"]["config"]))
-        v_model.load_state_dict(v_state["model"])
+        a_model, v_model = load_models(acoustic, vocoder)
         return cls(a_model, v_model, G2P(load_cmudict(cmudict)), device)
 
     @torch.no_grad()

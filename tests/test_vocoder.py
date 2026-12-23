@@ -74,3 +74,11 @@ def test_small_vocoder_fits_a_single_clip():
         loss.backward()
         opt.step()
     assert loss.item() < 0.8 * first
+
+
+def test_matrix_istft_matches_torch_istft():
+    torch.manual_seed(0)
+    model = Vocoder(VocoderConfig(dim=32, n_blocks=2)).eval()
+    mel = torch.randn(2, AUDIO.n_mels, 23)
+    with torch.no_grad():
+        assert torch.allclose(model(mel), model.forward_matrix(mel), atol=1e-4)
