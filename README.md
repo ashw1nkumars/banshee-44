@@ -121,10 +121,78 @@ The tests use synthetic tones and randomly initialized tiny models, so they chec
 
 ## Results
 
-Pending. No full training run has been recorded for this repository yet, so there are no
-benchmark or word error rate numbers here and no claims about how the audio sounds. They will be
-added from `runs/<name>/results.json` after a full run. The demo page reports its own timing
-live, so there is nothing to quote for it either.
+One full run on an Apple M4 with 24 GB of memory, LJSpeech full set, started with `scripts/run_full.sh`
+(run name `full`). The raw files are in [`results/full/`](results/full/): `results.json`,
+`bench.json`, `eval.json` and the two training logs (gzip).
+
+### Training
+
+| Model    | Budget  | Steps   | Steps per second (from the log) |
+| -------- | ------- | ------- | ------------------------------- |
+| Acoustic | 6 hours | 127,921 | 5.9                             |
+| Vocoder  | 4 hours | 428,584 | 29.8                            |
+
+Both trained on MPS. Steps per second is the final step divided by the wall-clock budget.
+
+![Training loss and validation losses over steps, acoustic and vocoder](docs/img/training-curves.png)
+
+The figure comes from the two logs with `scripts/plot_training.py`
+(`uv run --with matplotlib python scripts/plot_training.py results/full/acoustic-train.log.gz results/full/vocoder-train.log.gz docs/img/training-curves.png`).
+
+Observation: the acoustic validation loss was flat for most of the run. `val_mel` was 0.3325 at
+the first validation (step 1,800), reached its lowest value 0.3112 at step 28,350 (about 1.3
+hours), was 0.3142 at about the halfway point of the budget (3 hours, step 62,300) and ended at
+0.3162, while the training loss kept falling. The acoustic budget could be about halved with
+little change in validation loss. The vocoder validation losses were still decreasing slowly at the
+end (`val_mel` 0.1353, `val_stft` 0.9048 at the final validation), so nothing here suggests
+cutting its budget.
+
+### Intelligibility
+
+| Audio                    | Word error rate |
+| ------------------------ | --------------- |
+| Synthesized speech       | 6.85 %          |
+| Real recordings (floor)  | 4.76 %          |
+
+Measured with faster-whisper `base.en` on 20 held-out validation utterances (111.7 s of
+synthesized audio). That is a small sample: one or two misrecognized words move these numbers by
+several tenths of a percentage point, so treat the gap as indicative only. Word error rate
+measures how intelligible the speech is to a recognizer, not how natural it is. Nobody has
+listened to these samples critically, so this repository makes no claim about how the voice sounds.
+
+### Speed
+
+From `results.json`: real-time factor 0.00305 (about 328 times faster than real time) and time to
+first audio 11.8 ms, on the CPU. `banshee bench` loads the model first, then synthesizes a fixed
+text of three sentences once as a warm-up that is not timed, then three more times. Model load and
+warm-up are excluded. Real-time factor is the total compute time divided by the total audio
+duration (15.12 s per pass, from the repeats); time to first audio is the time until the first
+sentence is yielded by `Synthesizer.stream`, averaged over the repeats. Three further runs of the
+same command on the same machine, while it was in normal use, gave real-time factors of 0.00253,
+0.00274 and 0.00253 and times to first audio of 9.2, 9.9 and 8.8 ms, all within 20 percent of the
+recorded value.
+
+In the browser demo (headless Chromium on the same machine, onnxruntime-web, WebAssembly) the page
+itself reported a time to first audio of 91 ms and a real-time factor of 0.021 for the
+three-sentence text in the screenshot below, after two earlier syntheses. The very first synthesis
+after page load took 1,800 ms to first audio.
+
+### Browser demo
+
+The exported ONNX models were loaded in the demo, a one-sentence and then a two-sentence text were
+synthesized, and the audio
+buffers handed to the Web Audio API were checked to be non-silent (peak amplitude between 0.32 and
+0.43 and RMS between 0.038 and 0.054 per buffer).
+
+![The browser demo after speaking two sentences](docs/img/demo.png)
+
+### Samples
+
+Three texts synthesized by the trained model, the fixed lines in `scripts/run_full.sh` (nobody has listened to them critically):
+
+- [sample1.wav](docs/samples/sample1.wav)
+- [sample2.wav](docs/samples/sample2.wav)
+- [sample3.wav](docs/samples/sample3.wav)
 
 ## Limits
 
