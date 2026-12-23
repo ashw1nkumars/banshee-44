@@ -5,6 +5,10 @@ lives in this repo: text frontend, alignment, acoustic model, vocoder, streaming
 evaluation. It is a single-voice model trained on LJSpeech and it will sound rough; the point is
 a pipeline you can read end to end and reproduce on one Mac.
 
+<p align="center"><img src="docs/identity/reel.svg" alt="banshee-44 identity reel" width="100%"></p>
+
+Identity reel, also as [MP4](docs/identity/reel.mp4).
+
 ## Design
 
 ```
