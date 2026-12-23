@@ -1,10 +1,7 @@
 import json
-import math
 from pathlib import Path
 
 import numpy as np
-import pytest
-import soundfile as sf
 
 from banshee44.config import AUDIO
 from banshee44.data.prep import (
@@ -16,22 +13,6 @@ from banshee44.data.prep import (
 )
 
 CMUDICT = Path(__file__).parent / "fixtures" / "cmudict_excerpt.dict"
-
-
-@pytest.fixture
-def corpus(tmp_path):
-    root = tmp_path / "LJSpeech-1.1"
-    (root / "wavs").mkdir(parents=True)
-    lines = []
-    for i in range(6):
-        utt = f"LJ001-{i:04d}"
-        seconds = 0.4 + 0.1 * i
-        t = np.arange(int(AUDIO.sample_rate * seconds)) / AUDIO.sample_rate
-        sf.write(root / "wavs" / f"{utt}.wav", 0.3 * np.sin(2 * math.pi * 220 * (i + 1) * t),
-                 AUDIO.sample_rate, subtype="PCM_16")  # fmt: skip
-        lines.append(f"{utt}|Hello world {i}.|Hello world {i}.")
-    (root / "metadata.csv").write_text("\n".join(lines) + "\n")
-    return root
 
 
 def test_read_metadata_is_sorted(corpus):

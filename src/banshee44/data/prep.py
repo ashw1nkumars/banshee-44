@@ -118,7 +118,9 @@ def build_features(
 
     mean = total / count
     std = max(total_sq / count - mean**2, 1e-8) ** 0.5
-    (out_dir / STATS).write_text(json.dumps({"mel_mean": mean, "mel_std": std}, indent=2))
+    (out_dir / STATS).write_text(
+        json.dumps({"mel_mean": mean, "mel_std": std, "corpus": str(corpus.resolve())}, indent=2)
+    )
     manifest = out_dir / MANIFEST
     with open(manifest, "w", encoding="utf-8") as handle:
         for record in records:
