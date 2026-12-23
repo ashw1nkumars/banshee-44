@@ -31,6 +31,27 @@ text -> normalize -> phonemes -> acoustic model -> mel -> vocoder -> waveform
 - **Streaming** (`banshee44.synth`). Text is split into sentences and each one is synthesized and
   yielded as soon as it is ready, so time to first audio depends on the first sentence only.
 
+## Browser demo
+
+`web/` is a React and TypeScript page that runs the whole model in the browser with
+onnxruntime-web: no server, nothing you type leaves the page. The text frontend is ported to
+TypeScript and tested against the Python one on a shared fixture list, so both produce the same
+phonemes. It plays sentence by sentence and shows time to first audio and real-time factor, both
+measured by the page on your device. Without model files it shows a "no trained model yet" state
+and still previews the phonemes.
+
+```
+uv run banshee export --run runs/NAME --out web/public/model   # ONNX files from a trained run
+cd web
+npm ci
+npm run fetch-dict      # downloads the CMU dictionary into web/public, not committed
+npm run dev
+```
+
+Synthesis is three ONNX graphs (encoder, decoder, vocoder) with the upsampling by duration done
+in TypeScript. The vocoder graph writes the inverse STFT as plain matrix operations because ONNX
+has no such operator. Tests run every graph in onnxruntime and compare it with PyTorch.
+
 ## Setup
 
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
@@ -89,7 +110,11 @@ both. The real recordings give the floor the recogniser itself sets.
 uv run ruff check
 uv run ruff format --check
 uv run pytest
+cd web && npm run typecheck && npm run lint && npm test && npm run build
 ```
+
+If you change the Python text frontend, regenerate the shared fixtures with
+`uv run python -m tests.web_fixtures`; a test fails when the committed file is stale.
 
 The tests use synthetic tones and randomly initialized tiny models, so they check behaviour
 (shapes, alignment against brute force, resume, no clipping), not audio quality.
@@ -98,7 +123,8 @@ The tests use synthetic tones and randomly initialized tiny models, so they chec
 
 Pending. No full training run has been recorded for this repository yet, so there are no
 benchmark or word error rate numbers here and no claims about how the audio sounds. They will be
-added from `runs/<name>/results.json` after a full run.
+added from `runs/<name>/results.json` after a full run. The demo page reports its own timing
+live, so there is nothing to quote for it either.
 
 ## Limits
 
@@ -107,13 +133,15 @@ added from `runs/<name>/results.json` after a full run.
 - Prosody comes only from text and punctuation; there is no pitch or energy control.
 - The vocoder has no adversarial loss, so expect more buzz and smearing than a GAN vocoder.
 - Streaming works per sentence. A long single sentence is only split at commas.
+- The demo synthesizes on the main thread with a single WebAssembly thread, so the page can be
+  unresponsive for a moment while a sentence is computed.
 - Training budgets are wall-clock based, so results depend on the machine.
 
 ## Data and attribution
 
 - [LJSpeech 1.1](https://keithito.com/LJ-Speech-Dataset/), public domain.
 - [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict), Carnegie Mellon
-  University, downloaded at prep time and not redistributed here.
+  University, downloaded at prep time and by `npm run fetch-dict`, not redistributed here.
 
 ## License
 
