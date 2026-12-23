@@ -20,7 +20,7 @@
   --text: #ecebf2;
   --muted: #8d8a99;
   --dim: #7a7787; /* smallest readable text, still 4.5:1 on the page */
-  --faint: #5a5866; /* placeholders and resting marks only */
+  --subtle: #5a5866; /* placeholders and resting marks only */
   --accent: #b9a2ff;
   --accent-tint: rgba(185, 162, 255, 0.12);
   --accent-soft: rgba(185, 162, 255, 0.07);
