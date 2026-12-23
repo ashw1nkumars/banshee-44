@@ -13,6 +13,7 @@
     "fetch-dict": "node scripts/fetch-dict.mjs"
   },
   "dependencies": {
+    "geist": "^1.10.0",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

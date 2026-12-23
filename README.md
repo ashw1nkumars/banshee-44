@@ -46,7 +46,9 @@ onnxruntime-web: no server, nothing you type leaves the page. The text frontend 
 TypeScript and tested against the Python one on a shared fixture list, so both produce the same
 phonemes. It plays sentence by sentence and shows time to first audio and real-time factor, both
 measured by the page on your device. Without model files it shows a "no trained model yet" state
-and still previews the phonemes.
+and still previews the phonemes. The orb is a canvas of 700 points that follows the playback
+audio through an AnalyserNode; `?orb=idle|composing|speaking|nomodel|loading` (with `&level=0.7`
+and `&t=7`) forces a state, for screenshots only.
 
 ```
 uv run banshee export --run runs/NAME --out web/public/model   # ONNX files from a trained run
@@ -192,7 +194,11 @@ synthesized, and the audio
 buffers handed to the Web Audio API were checked to be non-silent (peak amplitude between 0.32 and
 0.43 and RMS between 0.038 and 0.054 per buffer).
 
-![The browser demo after speaking two sentences](docs/img/demo.png)
+![The browser demo while speaking the first of two sentences: the orb follows the playback audio](docs/img/demo.png)
+
+On a phone the controls stack under the orb:
+
+<img src="docs/img/demo-mobile.png" alt="The browser demo on a 390 px wide screen" width="260">
 
 ### Samples
 

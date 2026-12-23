@@ -1,0 +1,63 @@
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* color */
+  --bg: #08080b;
+  --surface: #101015;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.28);
+  --text: #ecebf2;
+  --muted: #8d8a99;
+  --dim: #7a7787; /* smallest readable text, still 4.5:1 on the page */
+  --faint: #5a5866; /* placeholders and resting marks only */
+  --accent: #b9a2ff;
+  --accent-tint: rgba(185, 162, 255, 0.12);
+  --accent-soft: rgba(185, 162, 255, 0.07);
+  --danger: #ff8fa3;
+  --orb-core: #ffffff;
+  --orb-outer: var(--accent);
+
+  /* type */
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-15: 15px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+
+  /* space, 4px grid */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* shape and motion */
+  --radius-pill: 999px;
+  --radius-sm: 4px;
+  --touch: 44px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-panel: 300ms;
+  --page-width: 760px;
+
+  color-scheme: dark;
+}
