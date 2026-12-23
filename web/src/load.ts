@@ -10,12 +10,15 @@ export type Assets =
   | { dictionary: Dictionary; model: Engine }
   | { dictionary: Dictionary | null; model: null; reason: string };
 
-const base = import.meta.env.BASE_URL;
+/** Every request goes through here so the page also works under a sub-path such as /banshee-44/. */
+export function assetUrl(path: string, base: string = import.meta.env.BASE_URL): string {
+  return base.replace(/\/?$/, "/") + path.replace(/^\/+/, "");
+}
 
 /** Dev servers answer missing files with index.html, so check that the body is what we expect. */
 async function fetchText(path: string, looksRight: (text: string) => boolean) {
   try {
-    const response = await fetch(base + path);
+    const response = await fetch(assetUrl(path));
     if (!response.ok) return null;
     const text = await response.text();
     return looksRight(text) ? text : null;
@@ -38,7 +41,7 @@ async function session(file: string) {
   // One thread: multi-threaded WebAssembly needs cross-origin isolation headers.
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = { wasm: wasmUrl };
-  return ort.InferenceSession.create(base + "model/" + file, { executionProviders: ["wasm"] });
+  return ort.InferenceSession.create(assetUrl("model/" + file), { executionProviders: ["wasm"] });
 }
 
 export async function loadEngine(dictionary: Dictionary, meta: Meta): Promise<Engine> {
