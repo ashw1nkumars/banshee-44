@@ -1,2 +1,11 @@
 .workspaces/
 .DS_Store
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+data/
+runs/
+*.pt
+*.wav
