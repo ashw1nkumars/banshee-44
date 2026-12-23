@@ -80,9 +80,10 @@ def load_cmudict(path: str | Path) -> dict[str, list[str]]:
     entries: dict[str, list[str]] = {}
     with open(path, encoding="latin-1") as handle:
         for line in handle:
-            if line.startswith(";;;") or not line.strip():
+            line = line.split("#", 1)[0].strip()  # some entries end with a "# note" comment
+            if line.startswith(";;;") or not line:
                 continue
-            match = _ENTRY.match(line.strip())
+            match = _ENTRY.match(line)
             if match is None:
                 continue
             word = match.group("word").lower()
