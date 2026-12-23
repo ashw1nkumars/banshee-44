@@ -16,7 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  MODEL_RELEASE_TAG: v0.1.0
+  MODEL_REPO: ak64bit/banshee-44
+  MODEL_REVISION: main
 
 jobs:
   build:
@@ -36,12 +37,18 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run fetch-dict
-      - name: Download the model files from the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release download "$MODEL_RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
-          --pattern '*.onnx' --pattern 'meta.json' --dir public/model
+      - name: Download the model files from Hugging Face
+        run: |
+          mkdir -p public/model
+          base="https://huggingface.co/${MODEL_REPO}/resolve/${MODEL_REVISION}/onnx"
+          for f in encoder.onnx decoder.onnx vocoder.onnx meta.json; do
+            curl --fail --location --silent --show-error --output "public/model/$f" "$base/$f"
+          done
+      - name: Check the model files
+        run: |
+          for f in encoder.onnx decoder.onnx vocoder.onnx meta.json; do
+            test -s "public/model/$f" || { echo "missing or empty: $f"; exit 1; }
+          done
       - uses: actions/configure-pages@v5
       - run: npm run build
         env:

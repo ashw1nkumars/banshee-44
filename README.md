@@ -34,7 +34,7 @@ text -> normalize -> phonemes -> acoustic model -> mel -> vocoder -> waveform
 ## Live demo
 
 The demo is set up to be served at https://ashw1nkumars.github.io/banshee-44/, with the model files
-taken from the [v0.1.0 release](https://github.com/ashw1nkumars/banshee-44/releases/tag/v0.1.0).
+taken from the [Hugging Face model page](https://huggingface.co/ak64bit/banshee-44) (`onnx/`).
 The page is not live yet: it goes live once the repository is public and Pages is enabled with
 "GitHub Actions" as the source (Settings, Pages). Until then the deploy workflow is skipped. To
 build the same site locally, run `VITE_BASE=/banshee-44/ npm run build` in `web/`.
