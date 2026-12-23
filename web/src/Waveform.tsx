@@ -25,7 +25,7 @@ export function Waveform({ chunks, sampleRate, getHead, onSeek }: Props) {
     const g = canvas.getContext("2d")!;
     const style = getComputedStyle(canvas);
     const accent = style.getPropertyValue("--accent").trim() || "currentColor";
-    const rest = style.getPropertyValue("--faint").trim() || "currentColor";
+    const rest = style.getPropertyValue("--subtle").trim() || "currentColor";
     let peaks: Float32Array = new Float32Array(0);
     let key = "";
     let drawn = "";
