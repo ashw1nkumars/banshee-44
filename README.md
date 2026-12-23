@@ -31,6 +31,14 @@ text -> normalize -> phonemes -> acoustic model -> mel -> vocoder -> waveform
 - **Streaming** (`banshee44.synth`). Text is split into sentences and each one is synthesized and
   yielded as soon as it is ready, so time to first audio depends on the first sentence only.
 
+## Live demo
+
+The demo is set up to be served at https://ashw1nkumars.github.io/banshee-44/, with the model files
+taken from the [v0.1.0 release](https://github.com/ashw1nkumars/banshee-44/releases/tag/v0.1.0).
+The page is not live yet: it goes live once the repository is public and Pages is enabled with
+"GitHub Actions" as the source (Settings, Pages). Until then the deploy workflow is skipped. To
+build the same site locally, run `VITE_BASE=/banshee-44/ npm run build` in `web/`.
+
 ## Browser demo
 
 `web/` is a React and TypeScript page that runs the whole model in the browser with
